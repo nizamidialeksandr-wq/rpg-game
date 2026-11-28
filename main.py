@@ -1,5 +1,5 @@
-# from functions import *
-# from classes.Game import Game
+from functions import *
+from classes.Game import Game
 import os
 from dotenv import load_dotenv
 from telegram import Update
@@ -77,13 +77,14 @@ async def assassin(update: Update, context):
 #------------------------------------
 
 async def newgame(update: Update, context):
-    await update.message.reply_text("""
-Выбери персонажа:
-1.Воин /warrior
-2.Маг /wizard
-3.Эльф /elf  
-4.Ассасин /assassin  
-""")
+
+    heroes = "выберите персонажа"
+    for i, hero in enumerate(Game.HEROES):
+        heroes += f"\n{i} —  {hero.name}"
+
+    await update.message.reply_text(
+heroes
+)
 
 
 async def game(update: Update, context):
