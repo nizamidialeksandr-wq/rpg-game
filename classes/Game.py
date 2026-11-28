@@ -18,8 +18,8 @@ SAVE_FILE = Path("savegame.json")
 class Game:
     HEROES = [
         Hero("Воин", 150, 20, 10, 10),
-        Hero("Маг", 80, 45, 5, 5),
-        Hero("Эльф", 100, 20, 25, 15),
+        Hero("Маг", 80, 45, 25, 10),
+        Hero("Эльф", 100, 20, 70, 35),
         Hero("Ассасин", 90, 45, 35, 40)
     ]
 
@@ -201,7 +201,7 @@ class Game:
 
     def init_shop(self):
         self.shop = Shop([
-            Product("Меч", 60, 3),
+            Product("Элексир силы", 60, 3),
             Product("Аптечка", 70, 5),
             Product("Бинт", 80, 15)
         ]) 

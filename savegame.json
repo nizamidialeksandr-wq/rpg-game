@@ -1,14 +1,14 @@
 {
   "hero": {
-    "name": "Ассасин",
-    "health": 276,
-    "damage": 45,
-    "crit_chance": 35,
-    "miss_chance": 40,
+    "name": "Эльф",
+    "health": 95,
+    "damage": 20,
+    "crit_chance": 70,
+    "miss_chance": 35,
     "exp": 0,
     "level": 0,
     "weapon": null,
-    "gold": 500
+    "gold": 200
   },
-  "level": 5
+  "level": 2
 }
