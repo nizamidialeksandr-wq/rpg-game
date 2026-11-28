@@ -1,5 +1,6 @@
 from functions import *
 from classes.Game import Game
+from classes.Hero import Hero
 import os
 from dotenv import load_dotenv
 from telegram import Update
@@ -96,7 +97,18 @@ async def game(update: Update, context):
 
 
 async def echo(update: Update, context):
-    await update.message.reply_text(update.message.text)
+    player_id = int(update.message.text)
+    template = Game.HEROES[player_id]
+    hero = Hero(
+        template.name,
+        template.health,
+        template.damage,
+        template.crit_chance,
+        template.miss_chance,
+    )
+    res_text = (f"Вы выбрали персонажа: {hero.name}")
+    # hero.stats()
+    await update.message.reply_text(res_text)
 
 
 app = Application.builder().token(TOKEN).build()
