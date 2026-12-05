@@ -21,13 +21,13 @@ class Hero:
 
 
 
-    def stats(self):
-        print(f"Имя: {self.name}")
-        print(f"Здоровье: {self.health}")
-        print(f"Урон: {self.damage}")
-        print(f"Крит: {self.crit_chance}")
-        print(f"Шанс промаха: {self.miss_chance}")
-        print(f"Кол-во золота: {self.gold}")
+    # def stats(self):
+    #     print(f"Имя: {self.name}")
+    #     print(f"Здоровье: {self.health}")
+    #     print(f"Урон: {self.damage}")
+    #     print(f"Крит: {self.crit_chance}")
+    #     print(f"Шанс промаха: {self.miss_chance}")
+    #     print(f"Кол-во золота: {self.gold}")
 
 
     def get_damage(self):

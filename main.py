@@ -5,6 +5,38 @@ import os
 from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters
+import sqlite3
+
+DB = "game.db"
+
+
+def init_db():
+    conn = sqlite3.connect(DB)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS hero (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            health TEXT NOT NULL,
+            damage TEXT NOT NULL,
+            crit_chance TEXT NOT NULL,
+            miss_chance TEXT NOT NULL,
+            level TEXT NOT NULL
+
+        )
+    """)
+    conn = sqlite3.connect(DB)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS games (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            chat_id INTEGER NOT NULL,
+            hero_id INTEGER NOT NULL
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+init_db()
 
 load_dotenv() 
 TOKEN = os.getenv("TG_BOT_TOKEN")
@@ -38,42 +70,22 @@ async def fight(update: Update, context):
 
 async def warrior(update: Update, context):
     await update.message.reply_text("""
-это твои характеристики:
-урон:
-здоровье:
-шанс крита:
-шанс промоха по тебе:
-теперь в битву /fight
+характеристики: /stats
     """)
 
 async def wizard(update: Update, context):
     await update.message.reply_text("""
-это твои характеристики:
-урон:
-здоровье:
-шанс крита:
-шанс промоха по тебе:
-теперь в битву /fight                                   
+характеристики: /stats                                   
     """)
                                                                 # ГЕРОИ
 async def elf(update: Update, context):
     await update.message.reply_text("""
-это твои характеристики:
-урон:
-здоровье:
-шанс крита:
-шанс промоха по тебе:
-теперь в битву /fight
+характеристики: /stats
     """)
 
 async def assassin(update: Update, context):
     await update.message.reply_text("""
-это твои характеристики:
-урон:
-здоровье:
-шанс крита:
-шанс промоха по тебе:
-теперь в битву /fight
+характеристики: /stats
     """)
 #------------------------------------
 
@@ -83,12 +95,31 @@ async def newgame(update: Update, context):
     for i, hero in enumerate(Game.HEROES):
         heroes += f"\n{i} —  {hero.name}"
 
+
+    chat = update.effective_chat
+    user = update.effective_user
+ 
+    await update.message.reply_text(f"""
+Информация о чате:
+ID: {chat.id}
+Тип: {chat.type}
+Название: {chat.title}
+ 
+Информация о пользователе:
+ID: {user.id}
+Имя: {user.first_name}
+Фамилия: {user.last_name}
+Username: @{user.username}
+Язык: {user.language_code}
+""")
+
     await update.message.reply_text(
 heroes
 )
 
 
 async def game(update: Update, context):
+
     await update.message.reply_text("""
 Начать игру3213: /newgame
 Загрузить игру: /loadgame
@@ -96,7 +127,13 @@ async def game(update: Update, context):
     """)
 
 
+
 async def echo(update: Update, context):
+
+    chat = update.effective_chat
+    user = update.effective_user
+
+
     player_id = int(update.message.text)
     template = Game.HEROES[player_id]
     hero = Hero(
@@ -106,9 +143,51 @@ async def echo(update: Update, context):
         template.crit_chance,
         template.miss_chance,
     )
-    res_text = (f"Вы выбрали персонажа: {hero.name}")
+
+
+
+    conn = sqlite3.connect(DB)
+    cur = conn.execute(
+        "INSERT INTO hero (name, health, damage, crit_chance, miss_chance, level) VALUES (?, ?, ?, ?, ?, ?)",
+        (hero.name, hero.health, hero.damage, hero.crit_chance, hero.miss_chance, hero.level),
+    )
+    new_hero_id = cur.lastrowid
+
+    cur = conn.execute(
+        "INSERT INTO games (user_id, chat_id, hero_id) VALUES (?, ?, ?)",
+        (user.id, chat.id, new_hero_id),
+    )
+    new_game_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+
+
+    res_text = (f"Вы выбрали персонажа: {hero.name}"
+    f"его характеристики: /stats"
+    f" айди: {new_hero_id}"
+    f" текущая игра: {new_game_id}"
+    )
     # hero.stats()
     await update.message.reply_text(res_text)
+
+async def stats(update: Update, context):
+    conn = sqlite3.connect(DB)
+    # conn.row_factory = sqlite3.Row
+
+    current_list = conn.execute(
+        "SELECT * FROM hero WHERE id = ?", (list_id,)
+    ).fetchone()
+    conn.close()
+    res_text1 = (
+    f"Имя: {hero.name}\n"
+    f"Здоровье: {hero.health}\n"
+    f"Урон: {hero.damage}\n"
+    f"Крит: {hero.crit_chance}\n"
+    f"Шанс промаха: {hero.miss_chance}\n"
+    f"Кол-во золота: {hero.gold}"
+    "теперь в битву /fight"
+)
+    await update.message.reply_text(res_text1)
 
 
 app = Application.builder().token(TOKEN).build()
@@ -117,6 +196,7 @@ app.add_handler(CommandHandler("start", start))
 app.add_handler(CommandHandler("game", game))
 app.add_handler(CommandHandler("newgame", newgame))
 # ---------------------
+app.add_handler(CommandHandler("stats", stats))
 app.add_handler(CommandHandler("warrior", warrior))
 app.add_handler(CommandHandler("wizard", wizard))
 app.add_handler(CommandHandler("elf", elf))
