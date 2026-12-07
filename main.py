@@ -171,21 +171,30 @@ async def echo(update: Update, context):
     await update.message.reply_text(res_text)
 
 async def stats(update: Update, context):
+
+    chat = update.effective_chat
+    user = update.effective_user
+
+
+
     conn = sqlite3.connect(DB)
-    # conn.row_factory = sqlite3.Row
+    conn.row_factory = sqlite3.Row
 
     current_list = conn.execute(
-        "SELECT * FROM hero WHERE id = ?", (list_id,)
+        "SELECT * FROM games WHERE chat_id = ? and user_id = ? order by hero_id DESC limit 1", (chat.id, user.id)
     ).fetchone()
+
     conn.close()
     res_text1 = (
-    f"Имя: {hero.name}\n"
-    f"Здоровье: {hero.health}\n"
-    f"Урон: {hero.damage}\n"
-    f"Крит: {hero.crit_chance}\n"
-    f"Шанс промаха: {hero.miss_chance}\n"
-    f"Кол-во золота: {hero.gold}"
-    "теперь в битву /fight"
+    f"айди героя: {current_list['hero_id']}"
+
+    # f"Имя: {hero.name}\n"
+    # f"Здоровье: {hero.health}\n"
+    # f"Урон: {hero.damage}\n"
+    # f"Крит: {hero.crit_chance}\n"
+    # f"Шанс промаха: {hero.miss_chance}\n"
+    # f"Кол-во золота: {hero.gold}"
+    # "теперь в битву /fight"
 )
     await update.message.reply_text(res_text1)
 
