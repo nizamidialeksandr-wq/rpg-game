@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters
 import sqlite3
+from pprint import pprint
 
 DB = "game.db"
 
@@ -177,6 +178,7 @@ async def stats(update: Update, context):
 
 
 
+
     conn = sqlite3.connect(DB)
     conn.row_factory = sqlite3.Row
 
@@ -184,17 +186,30 @@ async def stats(update: Update, context):
         "SELECT * FROM games WHERE chat_id = ? and user_id = ? order by hero_id DESC limit 1", (chat.id, user.id)
     ).fetchone()
 
+    hero = conn.execute(
+        "SELECT * FROM hero WHERE id = ?", (current_list['hero_id'],)
+        # "SELECT * FROM hero",
+    ).fetchone()
+
+
+
+    pprint(dict(hero), sort_dicts=False)
+    # pprint([dict(row) for row in hero], sort_dicts=False)
+
+    print(len(hero))
     conn.close()
     res_text1 = (
-    f"айди героя: {current_list['hero_id']}"
+    f"айди героя: {hero['id']}\n"
+    
 
-    # f"Имя: {hero.name}\n"
-    # f"Здоровье: {hero.health}\n"
-    # f"Урон: {hero.damage}\n"
-    # f"Крит: {hero.crit_chance}\n"
-    # f"Шанс промаха: {hero.miss_chance}\n"
-    # f"Кол-во золота: {hero.gold}"
-    # "теперь в битву /fight"
+
+
+    f"Имя: {hero['name']}\n"
+    f"Здоровье: {hero['health']}\n"
+    f"Урон: {hero['damage']}\n"
+    f"Крит: {hero['crit_chance']}\n"
+    f"Шанс промаха: {hero['miss_chance']}\n"
+    "теперь в битву /fight"
 )
     await update.message.reply_text(res_text1)
 
