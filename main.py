@@ -7,6 +7,7 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters
 import sqlite3
 from pprint import pprint
+from classes.Enemy import Enemy
 
 DB = "game.db"
 
@@ -94,6 +95,9 @@ async def fight(update: Update, context):
         "SELECT * FROM hero WHERE id = ?", (current_game['enemy_id'],)
         # "SELECT * FROM hero",
     ).fetchone()
+    cur.execute("SELECT * FROM Enemies WHERE id = ?", (current_game["enemy_id"],))
+
+    enemy = cur.fetchone()
 
 
 
@@ -147,20 +151,46 @@ async def newgame(update: Update, context):
         "DELETE FROM games WHERE chat_id = ? and user_id = ?",
         (user.id, chat.id),
     )
-
+                                            # -------------------------------------
+                                            #      чистим табл с играми и создаем новую
+                                            # ---------------------------------------
     cur = conn.execute(
         "INSERT INTO games (user_id, chat_id) VALUES (?, ?)",
         (user.id, chat.id),
     )
-
-                                                        
-    new_game_id = cur.lastrowid 
+    game_id = cur.lastrowid
 
 
-    # тут создаем противника и положить его в тблицу енеми и обновить текщую игру и записать енеми айди
 
+    template_enemy = Game.ENEMIES[0]
+    enemy = Enemy(
+        template_enemy.name,
+        template_enemy.health,
+        template_enemy.damage_min,
+        template_enemy.damage_max,
+        template_enemy.crit_chance,
+        template_enemy.miss_chance,
+        template_enemy.exp,
+        template_enemy.gold
+    )
+
+
+                                            # -------------------------------------------------------------
+                                            #     # тут создаем противника 
+                                            # ---------------------------------------------------------------
+    cur.execute("INSERT INTO Enemies (name, health, damage_min, damage_max, crit_chance, miss_chance, exp, gold) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",(enemy.name, enemy.health, enemy.damage_min, enemy.damage_max, enemy.crit_chance, enemy.miss_chance, enemy.exp, enemy.gold))
+
+    enemy_id = cur.lastrowid
+
+    cur.execute("UPDATE Games SET enemy_id = ? WHERE id = ?", (enemy_id, game_id))
+
+    conn.commit()
 
     # todo обнулить индекс и текущего противника
+
+    cur.execute("UPDATE Games SET enemy_index = 0, enemy_id = NULL WHERE id = ?", (game_id,))
+
+
     heroes = "выберите персонажа"
     for i, hero in enumerate(Game.HEROES):
         heroes += f"\n{i} —  {hero.name}"
@@ -168,7 +198,9 @@ async def newgame(update: Update, context):
 
     chat = update.effective_chat
     user = update.effective_user
+                                                                # -------------------------------------------------------------
                                                                 # вывод информации о пользователе
+                                                                # -------------------------------------------------------------
     await update.message.reply_text(f"""
 Информация о чате:
 ID: {chat.id}
@@ -214,10 +246,10 @@ async def echo(update: Update, context):
         template.miss_chance,
     )
     conn = sqlite3.connect(DB)
-    current_game = conn.execute(
-        "SELECT * FROM games WHERE chat_id = ? and user_id = ?", (chat.id, user.id)
-    ).fetchone()
-    # получить айди игры и на 230 строке выполнить updste в текущей игре и записать туда только айди персонажа   # место где получаем героя
+    conn.row_factory = sqlite3.Row 
+    
+    current_game = conn.execute("SELECT * FROM Games WHERE chat_id = ? AND user_id = ?", (chat.id, user.id)).fetchone()
+    
 
 
     cur = conn.execute(
@@ -225,13 +257,10 @@ async def echo(update: Update, context):
         (hero.name, hero.health, hero.damage, hero.crit_chance, hero.miss_chance, hero.level),
     )
     new_hero_id = cur.lastrowid
-                                                    # запоминаем героя
-    cur = conn.execute(
-        "INSERT INTO games (user_id, chat_id, hero_id) VALUES (?, ?, ?)",
-        (user.id, chat.id, new_hero_id),
-    )
-                                                        # запоминаем игру
-    new_game_id = cur.lastrowid 
+
+
+    conn.execute("UPDATE Games SET hero_id = ? WHERE id = ?", (new_hero_id, current_game["id"]))
+
     conn.commit()
     conn.close()
 
@@ -249,9 +278,9 @@ async def stats(update: Update, context):
     chat = update.effective_chat
     user = update.effective_user
 
-
-                                                                # вывод статистики
-
+                            # -------------------------------------------------------------
+                            # вывод статистики
+                            # -------------------------------------------------------------
     conn = sqlite3.connect(DB)
     conn.row_factory = sqlite3.Row
 
@@ -260,9 +289,9 @@ async def stats(update: Update, context):
     ).fetchone()
     
     
-#  -------------------------------------------------   
-#   достаем героя из дб
-# --------------------------------------------------
+                            #  -------------------------------------------------   
+                            #   достаем героя из дб
+                            # --------------------------------------------------
 
 
 
