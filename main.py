@@ -144,47 +144,49 @@ async def newgame(update: Update, context):
 
 
                                                              
-
-    conn = sqlite3.connect(DB)
-    conn.row_factory = sqlite3.Row                                               
-    cur = conn.execute(
-        "DELETE FROM games WHERE chat_id = ? and user_id = ?",
-        (user.id, chat.id),
-    )
-                                            # -------------------------------------
-                                            #      чистим табл с играми и создаем новую
-                                            # ---------------------------------------
-    cur = conn.execute(
-        "INSERT INTO games (user_id, chat_id) VALUES (?, ?)",
-        (user.id, chat.id),
-    )
-    game_id = cur.lastrowid
-
-
-
-    template_enemy = Game.ENEMIES[0]
-    enemy = Enemy(
-        template_enemy.name,
-        template_enemy.health,
-        template_enemy.damage_min,
-        template_enemy.damage_max,
-        template_enemy.crit_chance,
-        template_enemy.miss_chance,
-        template_enemy.exp,
-        template_enemy.gold
-    )
+    try:
+        conn = sqlite3.connect(DB)
+        conn.row_factory = sqlite3.Row                                               
+        cur = conn.execute(
+            "DELETE FROM games WHERE chat_id = ? and user_id = ?",
+            (chat.id, user.id),
+        )
+                                                # -------------------------------------
+                                                #      чистим табл с играми и создаем новую
+                                                # ---------------------------------------
+        cur = conn.execute(
+            "INSERT INTO games (user_id, chat_id) VALUES (?, ?)",
+            (user.id, chat.id),
+        )
+        game_id = cur.lastrowid
 
 
-                                            # -------------------------------------------------------------
-                                            #     # тут создаем противника 
-                                            # ---------------------------------------------------------------
-    cur.execute("INSERT INTO Enemies (name, health, damage_min, damage_max, crit_chance, miss_chance, exp, gold) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",(enemy.name, enemy.health, enemy.damage_min, enemy.damage_max, enemy.crit_chance, enemy.miss_chance, enemy.exp, enemy.gold))
 
-    enemy_id = cur.lastrowid
+        template_enemy = Game.ENEMIES[0]
+        enemy = Enemy(
+            template_enemy.name,
+            template_enemy.health,
+            template_enemy.damage_min,
+            template_enemy.damage_max,
+            template_enemy.crit_chance,
+            template_enemy.miss_chance,
+            template_enemy.exp,
+            template_enemy.gold
+        )
 
-    cur.execute("UPDATE Games SET enemy_id = ? WHERE id = ?", (enemy_id, game_id))
 
-    conn.commit()
+                                                # -------------------------------------------------------------
+                                                #     # тут создаем противника 
+                                                # ---------------------------------------------------------------
+        cur.execute("INSERT INTO Enemies (name, health, damage_min, damage_max, crit_chance, miss_chance, exp, gold) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",(enemy.name, enemy.health, enemy.damage_min, enemy.damage_max, enemy.crit_chance, enemy.miss_chance, enemy.exp, enemy.gold))
+
+        enemy_id = cur.lastrowid
+
+        cur.execute("UPDATE Games SET enemy_id = ? WHERE id = ?", (enemy_id, game_id))
+
+        conn.commit()
+    finally:
+        conn.close()
 
     # todo обнулить индекс и текущего противника
 
@@ -245,33 +247,40 @@ async def echo(update: Update, context):
         template.crit_chance,
         template.miss_chance,
     )
-    conn = sqlite3.connect(DB)
-    conn.row_factory = sqlite3.Row 
-    
-    current_game = conn.execute("SELECT * FROM Games WHERE chat_id = ? AND user_id = ?", (chat.id, user.id)).fetchone()
-    
+    try:
+        conn = sqlite3.connect(DB)
+        conn.row_factory = sqlite3.Row 
+        
+        current_game = conn.execute("SELECT * FROM Games WHERE chat_id = ? AND user_id = ?", (chat.id, user.id)).fetchone()
+        
 
 
-    cur = conn.execute(
-        "INSERT INTO hero (name, health, damage, crit_chance, miss_chance, level) VALUES (?, ?, ?, ?, ?, ?)",
-        (hero.name, hero.health, hero.damage, hero.crit_chance, hero.miss_chance, hero.level),
-    )
-    new_hero_id = cur.lastrowid
+        cur = conn.execute(
+            "INSERT INTO hero (name, health, damage, crit_chance, miss_chance, level) VALUES (?, ?, ?, ?, ?, ?)",
+            (hero.name, hero.health, hero.damage, hero.crit_chance, hero.miss_chance, hero.level),
+        )
+        new_hero_id = cur.lastrowid
 
 
-    conn.execute("UPDATE Games SET hero_id = ? WHERE id = ?", (new_hero_id, current_game["id"]))
+        conn.execute("UPDATE Games SET hero_id = ? WHERE id = ?", (new_hero_id, current_game["id"]))
 
-    conn.commit()
-    conn.close()
+        conn.commit()
+    finally:
+        conn.close()
 
 
-    res_text = (f"Вы выбрали персонажа: {hero.name}"
-    f"его характеристики: /stats"
-    f" айди: {new_hero_id}"
-    f" текущая игра: {new_game_id}"
-    )
-    # hero.stats()
-    await update.message.reply_text(res_text)
+
+    if current_game is None:
+        await update.message.reply_text("Сначала начни игру /newgame")
+        return
+    else:
+        res_text = (f"Вы выбрали персонажа: {hero.name}"
+        f"его характеристики: /stats"
+        f" текущая игра: {current_game[id]}"
+        )
+        # hero.stats()
+        await update.message.reply_text(res_text)
+
 
 async def stats(update: Update, context):                           
 
@@ -280,34 +289,35 @@ async def stats(update: Update, context):
 
                             # -------------------------------------------------------------
                             # вывод статистики
-                            # -------------------------------------------------------------
-    conn = sqlite3.connect(DB)
-    conn.row_factory = sqlite3.Row
+    try:                        # -------------------------------------------------------------
+        conn = sqlite3.connect(DB)
+        conn.row_factory = sqlite3.Row
 
-    current_game = conn.execute(
-        "SELECT * FROM games WHERE chat_id = ? and user_id = ? order by hero_id DESC limit 1", (chat.id, user.id)
-    ).fetchone()
-    
-    
-                            #  -------------------------------------------------   
-                            #   достаем героя из дб
-                            # --------------------------------------------------
-
-
-
-
-    hero = conn.execute(
-        "SELECT * FROM hero WHERE id = ?", (current_game['hero_id'],)
-        # "SELECT * FROM hero",
-    ).fetchone()
+        current_game = conn.execute(
+            "SELECT * FROM games WHERE chat_id = ? and user_id = ? order by hero_id DESC limit 1", (chat.id, user.id)
+        ).fetchone()
+        
+        
+                                #  -------------------------------------------------   
+                                #   достаем героя из дб
+                                # --------------------------------------------------
 
 
 
-    pprint(dict(hero), sort_dicts=False)
-    # pprint([dict(row) for row in hero], sort_dicts=False)
 
-    print(len(hero))
-    conn.close()
+        hero = conn.execute(
+            "SELECT * FROM hero WHERE id = ?", (current_game['hero_id'],)
+            # "SELECT * FROM hero",
+        ).fetchone()
+
+
+
+        pprint(dict(hero), sort_dicts=False)
+        # pprint([dict(row) for row in hero], sort_dicts=False)
+
+        print(len(hero))
+    finally:
+        conn.close()
     res_text1 = (
     f"айди героя: {hero['id']}\n"
     
