@@ -69,10 +69,60 @@ TOKEN = os.getenv("TG_BOT_TOKEN")
 async def start(update: Update, context):
     await update.message.reply_text("Привет! Предлогаю сыграть в рпг игру. Используй команду /game чтобы начать свое приключение.")
 
-
+async def heal(update: Update, context):
+    await update.message.reply_text("""
+вы излечились!
+    """)
 
 
 async def attack(update: Update, context):
+    chat = update.effective_chat
+    user = update.effective_user
+
+
+                                                           
+    try:
+        conn = sqlite3.connect(DB)
+        conn.row_factory = sqlite3.Row
+
+        current_game = conn.execute(
+            "SELECT * FROM games WHERE chat_id = ? and user_id = ?", (chat.id, user.id)
+        ).fetchone()
+        hero = conn.execute(
+            "SELECT * FROM hero WHERE id = ?", (current_game['hero_id'],)
+            # "SELECT * FROM hero",
+        ).fetchone()
+        cur = conn.execute("SELECT * FROM Enemies WHERE id = ?", (current_game["enemy_id"],))
+
+        enemy = cur.fetchone()
+    finally:
+        conn.close()
+
+
+    is_miss = chance(enemy["miss_chance"])
+
+    if is_miss:
+        print ("вы не попали по противнику") 
+        return
+    is_crit = chance(hero["crit_chance"])
+    if is_crit:
+        krit_coef = random_crit()
+    else:
+        krit_coef = 1
+
+    if krit_coef > 1:
+        print ("случился критический удар")
+
+    damage = (hero["damage"]) * krit_coef
+    enemy["health"] -= damage
+    print(f"{hero["name"]} нанёс {hero["damage"]} урона по противнику!")
+
+    res_text_enemy  = (
+    f"айди противника: {enemy['id']}\n"
+    f"Имя: {enemy['name']}\n"
+    f"Здоровье: {enemy['health']}\n"
+    "выбери действие: /attack /heal"
+
     await update.message.reply_text("""
 вы атаковали протиника!
     """)
@@ -104,6 +154,7 @@ async def fight(update: Update, context):
     f"айди противника: {enemy['id']}\n"
     f"Имя: {enemy['name']}\n"
     f"Здоровье: {enemy['health']}\n"
+    "выбери действие: /attack /heal"
 )
 
 
@@ -353,6 +404,7 @@ app.add_handler(CommandHandler("assassin", assassin))
 # ---------------------
 app.add_handler(CommandHandler("fight", fight))
 app.add_handler(CommandHandler("attack", attack))
+app.add_handler(CommandHandler("heal", heal))
 app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, echo))
 
 app.run_polling()
