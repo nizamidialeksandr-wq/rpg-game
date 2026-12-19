@@ -83,34 +83,32 @@ async def fight(update: Update, context):
     user = update.effective_user
 
 
-                                                                # вывод статистики
+                                                           
+    try:
+        conn = sqlite3.connect(DB)
+        conn.row_factory = sqlite3.Row
 
-    conn = sqlite3.connect(DB)
-    conn.row_factory = sqlite3.Row
+        current_game = conn.execute(
+            "SELECT * FROM games WHERE chat_id = ? and user_id = ?", (chat.id, user.id)
+        ).fetchone()
+        hero = conn.execute(
+            "SELECT * FROM hero WHERE id = ?", (current_game['hero_id'],)
+            # "SELECT * FROM hero",
+        ).fetchone()
+        conn.execute("SELECT * FROM Enemies WHERE id = ?", (current_game["enemy_id"],))
 
-    current_game = conn.execute(
-        "SELECT * FROM games WHERE chat_id = ? and user_id = ?", (chat.id, user.id)
-    ).fetchone()
-    hero = conn.execute(
-        "SELECT * FROM hero WHERE id = ?", (current_game['enemy_id'],)
-        # "SELECT * FROM hero",
-    ).fetchone()
-    cur.execute("SELECT * FROM Enemies WHERE id = ?", (current_game["enemy_id"],))
-
-    enemy = cur.fetchone()
+        enemy = conn.fetchone()
+    finally:
+        conn.close()
+    res_text_enemy  = (
+    f"айди героя: {enemy['id']}\n"
+    f"Имя: {enemy['name']}\n"
+    f"Здоровье: {enemy['health']}\n"
+)
 
 
 
-    await update.message.reply_text("""
-начинаеться битва!!!
-твой первый враг - ...
-выбери действие:
-1.атаковать /attack
-...
-...
-...
-
-    """)
+    await update.message.reply_text(res_text_enemy)
 
 
 # ---------------------------------------
@@ -147,7 +145,7 @@ async def newgame(update: Update, context):
     try:
         conn = sqlite3.connect(DB)
         conn.row_factory = sqlite3.Row                                               
-        cur = conn.execute(
+        conn.execute(
             "DELETE FROM games WHERE chat_id = ? and user_id = ?",
             (chat.id, user.id),
         )
@@ -178,20 +176,25 @@ async def newgame(update: Update, context):
                                                 # -------------------------------------------------------------
                                                 #     # тут создаем противника 
                                                 # ---------------------------------------------------------------
-        cur.execute("INSERT INTO Enemies (name, health, damage_min, damage_max, crit_chance, miss_chance, exp, gold) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",(enemy.name, enemy.health, enemy.damage_min, enemy.damage_max, enemy.crit_chance, enemy.miss_chance, enemy.exp, enemy.gold))
+
+
+
+
+        enemy_index = 0
+        conn.execute("INSERT INTO Enemies (name, health, damage_min, damage_max, crit_chance, miss_chance, exp, gold) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",(enemy.name, enemy.health, enemy.damage_min, enemy.damage_max, enemy.crit_chance, enemy.miss_chance, enemy.exp, enemy.gold))
 
         enemy_id = cur.lastrowid
 
-        cur.execute("UPDATE Games SET enemy_id = ? WHERE id = ?", (enemy_id, game_id))
+        conn.execute("UPDATE Games SET enemy_id = ? WHERE id = ?", (enemy_id, game_id))
 
         conn.commit()
-    finally:
-        conn.close()
+
 
     # todo обнулить индекс и текущего противника
 
-    cur.execute("UPDATE Games SET enemy_index = 0, enemy_id = NULL WHERE id = ?", (game_id,))
-
+        conn.execute("UPDATE Games SET enemy_index = 0, enemy_id = NULL WHERE id = ?", (game_id,))
+    finally:
+        conn.close()
 
     heroes = "выберите персонажа"
     for i, hero in enumerate(Game.HEROES):
