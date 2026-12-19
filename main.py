@@ -95,13 +95,13 @@ async def fight(update: Update, context):
             "SELECT * FROM hero WHERE id = ?", (current_game['hero_id'],)
             # "SELECT * FROM hero",
         ).fetchone()
-        conn.execute("SELECT * FROM Enemies WHERE id = ?", (current_game["enemy_id"],))
+        cur = conn.execute("SELECT * FROM Enemies WHERE id = ?", (current_game["enemy_id"],))
 
-        enemy = conn.fetchone()
+        enemy = cur.fetchone()
     finally:
         conn.close()
     res_text_enemy  = (
-    f"айди героя: {enemy['id']}\n"
+    f"айди противника: {enemy['id']}\n"
     f"Имя: {enemy['name']}\n"
     f"Здоровье: {enemy['health']}\n"
 )
@@ -268,10 +268,10 @@ async def echo(update: Update, context):
         conn.execute("UPDATE Games SET hero_id = ? WHERE id = ?", (new_hero_id, current_game["id"]))
 
         conn.commit()
+        print("успех")
+
     finally:
         conn.close()
-
-
 
     if current_game is None:
         await update.message.reply_text("Сначала начни игру /newgame")
@@ -279,10 +279,12 @@ async def echo(update: Update, context):
     else:
         res_text = (f"Вы выбрали персонажа: {hero.name}"
         f"его характеристики: /stats"
-        f" текущая игра: {current_game[id]}"
+        f" текущая игра: {current_game["id"]}"
         )
         # hero.stats()
         await update.message.reply_text(res_text)
+
+
 
 
 async def stats(update: Update, context):                           
@@ -356,27 +358,6 @@ app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, echo))
 app.run_polling()
 
 
-# def main():
-#     show_main_menu()
-#     choice = menu_choose()
 
-#     if choice == 1:
-#         print("Начали новую игру")
-#         game = Game()
-#         game.new_game()
-
-#     elif choice == 2:
-#         game = Game.load_game()
-#         if game is None:
-#             return main()          # сохранёнки нет — обратно в меню
-#         game.continue_game()
-
-#     elif choice == 3:
-#         print("Настройки")
-
-#     elif choice == 4:
-#         print("Выход")
-
-# main()
 
 
