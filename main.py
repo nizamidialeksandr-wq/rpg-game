@@ -99,6 +99,35 @@ async def heal(update: Update, context):
     await update.message.reply_text(res_text)
 
 
+    await enemy_turn(update, context)
+
+
+
+
+async def enemy_turn(update: Update, context):
+
+    # is_miss = chance(hero.miss_chance)
+    
+    # if is_miss:
+    #     print ("Противник не попал по вам") 
+    #     return
+        
+    # is_crit = chance(enemy.crit_chance)
+    # if is_crit:
+    #     krit_coef = random_crit()
+    # else:
+    #     krit_coef = 1
+
+    # if krit_coef > 1:
+    #     print ("случился критический удар")
+
+    # damage = random.randint(enemy.damage_min, enemy.damage_max)
+    
+    # print(f"{enemy.name} нанёс {damage * krit_coef} урона тебе!")
+    # hero.health -= damage * krit_coef 
+
+    await update.message.reply_text("ход противника")
+
 async def attack(update: Update, context):
     chat = update.effective_chat
     user = update.effective_user    
@@ -134,7 +163,6 @@ async def attack(update: Update, context):
             damage = int(hero["damage"]) * krit_coef
             enemy_health -= damage
             text += f"{hero["name"]} нанес {damage} урона\n"
-            text += "ход противника /defend"
 
 
 
@@ -149,7 +177,7 @@ async def attack(update: Update, context):
 
 
     await update.message.reply_text(text,)
-
+    await enemy_turn(update, context)
 
 async def fight(update: Update, context):
     chat = update.effective_chat
