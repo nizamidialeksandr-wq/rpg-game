@@ -154,7 +154,11 @@ async def enemy_turn(update: Update, context):
                     # _____________________________________________________________________
     print(f"результат хода {res_txt}")
     await update.message.reply_text(res_txt)
-    await fight(update, context)
+    
+    if hero_health > 0:
+        await fight(update, context)
+    else:
+        await update.message.reply_text("Вы погибли... Начните новую игру")
 
 async def attack(update: Update, context):
     chat = update.effective_chat
@@ -205,7 +209,13 @@ async def attack(update: Update, context):
 
 
     await update.message.reply_text(text,)
-    await enemy_turn(update, context)
+
+
+
+    if enemy_health > 0:
+        await enemy_turn(update, context)
+    else:
+        await update.message.reply_text("протиник повержен. Следующий противник...")
 
 async def fight(update: Update, context):
     chat = update.effective_chat
