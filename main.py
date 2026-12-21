@@ -38,8 +38,8 @@ def init_db():
             damage INTEGER NOT NULL,
             crit_chance INTEGER NOT NULL,
             miss_chance INTEGER NOT NULL,
-            level INTEGER NOT NULL
-
+            level INTEGER NOT NULL,
+            gold INTEGER 
         )
     """)
 
@@ -160,6 +160,79 @@ async def enemy_turn(update: Update, context):
     else:
         await update.message.reply_text("Вы погибли... Начните новую игру")
 
+
+
+async def next_enemy(update: Update, context):
+    chat = update.effective_chat
+    user = update.effective_user    
+
+
+                                                           
+    try:
+        conn = sqlite3.connect(DB)
+        conn.row_factory = sqlite3.Row
+
+        current_game = conn.execute(
+            "SELECT * FROM games WHERE chat_id = ? and user_id = ?", (chat.id, user.id)
+        ).fetchone()
+        hero = conn.execute(
+            "SELECT * FROM hero WHERE id = ?", (current_game['hero_id'],)
+            # "SELECT * FROM hero",
+        ).fetchone()
+        cur = conn.execute("SELECT * FROM enemies WHERE id = ?", (current_game["enemy_id"],))   
+        enemy = cur.fetchone()
+
+        pprint(dict(current_game))
+        pprint(dict(hero))
+
+
+
+        
+        # hero["gold"] += enemy["gold"]
+        new_level = hero["level"] + 1
+       
+
+
+        conn.execute(
+            "UPDATE hero SET level = ?, gold = ? WHERE id = ?", (new_level, hero["gold"], hero["id"])
+        )
+        conn.commit()
+
+        template_enemy = Game.ENEMIES[new_level]
+        enemy = Enemy(
+            template_enemy.name,
+            template_enemy.health,
+            template_enemy.damage_min,
+            template_enemy.damage_max,
+            template_enemy.crit_chance,
+            template_enemy.miss_chance,
+            template_enemy.exp,
+            template_enemy.gold
+        )
+
+        pprint(dict(enemy))
+
+
+        conn.execute("INSERT INTO Enemies (name, health, damage_min, damage_max, crit_chance, miss_chance, exp, gold) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",(enemy.name, enemy.health, enemy.damage_min, enemy.damage_max, enemy.crit_chance, enemy.miss_chance, enemy.exp, enemy.gold))
+
+        enemy_id = cur.lastrowid
+
+        conn.execute("UPDATE Games SET enemy_id = ? WHERE id = ?", (enemy_id, current_game["id"]))
+
+        conn.commit()
+        
+
+
+    finally:
+        conn.close()
+
+    await fight(update, context)
+
+
+
+
+
+
 async def attack(update: Update, context):
     chat = update.effective_chat
     user = update.effective_user    
@@ -216,6 +289,7 @@ async def attack(update: Update, context):
         await enemy_turn(update, context)
     else:
         await update.message.reply_text("протиник повержен. Следующий противник...")
+        await next_enemy(update, context)
 
 async def fight(update: Update, context):
     chat = update.effective_chat
@@ -250,28 +324,6 @@ async def fight(update: Update, context):
     await update.message.reply_text(res_text_enemy)
 
 
-# ---------------------------------------
-
-async def warrior(update: Update, context):
-    await update.message.reply_text("""
-характеристики: /stats
-    """)
-
-async def wizard(update: Update, context):
-    await update.message.reply_text("""
-характеристики: /stats                                   
-    """)
-                                                                # ГЕРОИ
-async def elf(update: Update, context):
-    await update.message.reply_text("""
-характеристики: /stats
-    """)
-
-async def assassin(update: Update, context):
-    await update.message.reply_text("""
-характеристики: /stats
-    """)
-#------------------------------------
 
 async def newgame(update: Update, context):
     chat = update.effective_chat
@@ -483,13 +535,7 @@ app = Application.builder().token(TOKEN).build()
 app.add_handler(CommandHandler("start", start))
 app.add_handler(CommandHandler("game", game))
 app.add_handler(CommandHandler("newgame", newgame))
-# ---------------------
 app.add_handler(CommandHandler("stats", stats))
-app.add_handler(CommandHandler("warrior", warrior))
-app.add_handler(CommandHandler("wizard", wizard))
-app.add_handler(CommandHandler("elf", elf))
-app.add_handler(CommandHandler("assassin", assassin))
-# ---------------------
 app.add_handler(CommandHandler("fight", fight))
 app.add_handler(CommandHandler("attack", attack))
 app.add_handler(CommandHandler("heal", heal))
