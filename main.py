@@ -105,28 +105,53 @@ async def heal(update: Update, context):
 
 
 async def enemy_turn(update: Update, context):
+    chat = update.effective_chat
+    user = update.effective_user 
+    res_txt = ""
+    try:
+        conn = sqlite3.connect(DB)
+        conn.row_factory = sqlite3.Row
 
-    # is_miss = chance(hero.miss_chance)
-    
-    # if is_miss:
-    #     print ("Противник не попал по вам") 
-    #     return
+        current_game = conn.execute(
+            "SELECT * FROM games WHERE chat_id = ? and user_id = ?", (chat.id, user.id)
+        ).fetchone()
+        hero = conn.execute(
+            "SELECT * FROM hero WHERE id = ?", (current_game['hero_id'],)
+            # "SELECT * FROM hero",
+        ).fetchone()
+        cur = conn.execute("SELECT * FROM enemies WHERE id = ?", (current_game["enemy_id"],))   
+        enemy = cur.fetchone()
+
         
-    # is_crit = chance(enemy.crit_chance)
-    # if is_crit:
-    #     krit_coef = random_crit()
-    # else:
-    #     krit_coef = 1
+        is_miss = chance(hero["miss_chance"])
+        hero_health = hero["health"]
+        is_crit = chance(enemy["crit_chance"])
 
-    # if krit_coef > 1:
-    #     print ("случился критический удар")
 
-    # damage = random.randint(enemy.damage_min, enemy.damage_max)
-    
-    # print(f"{enemy.name} нанёс {damage * krit_coef} урона тебе!")
-    # hero.health -= damage * krit_coef 
+        if is_miss:
+            res_txt += "Противник не попал по вам"
+        else:
+            
+            if is_crit:
+                krit_coef = random_crit()
+            else:
+                krit_coef = 1
 
-    await update.message.reply_text("ход противника")
+            hero_health = hero["health"]
+            damage = random.randint(enemy["damage_min"], enemy["damage_max"]) * krit_coef
+            hero_health -= damage
+            res_txt += f"{enemy["name"]} нанес {damage} урона\n"
+
+        conn.execute(
+            "UPDATE hero SET health = ? WHERE id = ?", (hero["health"], hero["id"])
+        )
+        conn.commit()
+
+    finally:
+        conn.close()
+
+    print(f"результат хода {res_txt}")
+    await update.message.reply_text(res_txt)
 
 async def attack(update: Update, context):
     chat = update.effective_chat
