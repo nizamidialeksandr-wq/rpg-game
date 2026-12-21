@@ -70,14 +70,38 @@ async def start(update: Update, context):
     await update.message.reply_text("Привет! Предлогаю сыграть в рпг игру. Используй команду /game чтобы начать свое приключение.")
 
 async def heal(update: Update, context):
-    await update.message.reply_text("""
-вы излечились!
-    """)
+
+    chat = update.effective_chat
+    user = update.effective_user 
+
+    try:
+        conn = sqlite3.connect(DB)
+        conn.row_factory = sqlite3.Row
+
+        current_game = conn.execute(
+            "SELECT * FROM games WHERE chat_id = ? and user_id = ?", (chat.id, user.id)
+        ).fetchone()
+        hero = conn.execute(
+            "SELECT * FROM hero WHERE id = ?", (current_game['hero_id'],)
+            # "SELECT * FROM hero",
+        ).fetchone()
+        conn.commit()
+        hero_health = hero["health"] + 30
+        res_text = f"Вы излечились на 30 хп Ваше здоровье:{hero_health}"
+        conn.execute(
+            "UPDATE hero SET health = ?  WHERE id = ?",(hero_health, hero["id"])
+        )
+        conn.commit()
+
+
+    finally:
+        conn.close()
+    await update.message.reply_text(res_text)
 
 
 async def attack(update: Update, context):
     chat = update.effective_chat
-    user = update.effective_user
+    user = update.effective_user    
 
 
                                                            
@@ -92,40 +116,39 @@ async def attack(update: Update, context):
             "SELECT * FROM hero WHERE id = ?", (current_game['hero_id'],)
             # "SELECT * FROM hero",
         ).fetchone()
-        cur = conn.execute("SELECT * FROM Enemies WHERE id = ?", (current_game["enemy_id"],))
-
+        cur = conn.execute("SELECT * FROM enemies WHERE id = ?", (current_game["enemy_id"],))   
         enemy = cur.fetchone()
+
+        text = ""
+        enemy_health = enemy["health"]
+
+        is_miss = chance(enemy["miss_chance"])
+
+        if chance(enemy["miss_chance"]):
+            text+="Ты не попал по противнкиу"    
+        else:
+            krit_coef = 1
+            if (chance(hero["crit_chance"])):
+                krit_coef = random_crit()
+                text  += "Критический удар"
+            damage = int(hero["damage"]) * krit_coef
+            enemy_health -= damage
+            text += f"{hero["name"]} нанес {damage} урона\n"
+            text += "ход противника /defend"
+
+
+
+
+        conn.execute(
+            "UPDATE enemies SET health = ? WHERE id = ?", (enemy["health"], enemy["id"])
+        )
+        conn.commit()
     finally:
         conn.close()
 
 
-    is_miss = chance(enemy["miss_chance"])
 
-    if is_miss:
-        print ("вы не попали по противнику") 
-        return
-    is_crit = chance(hero["crit_chance"])
-    if is_crit:
-        krit_coef = random_crit()
-    else:
-        krit_coef = 1
-
-    if krit_coef > 1:
-        print ("случился критический удар")
-
-    damage = (hero["damage"]) * krit_coef
-    enemy["health"] -= damage
-    print(f"{hero["name"]} нанёс {hero["damage"]} урона по противнику!")
-
-    res_text_enemy  = (
-    f"айди противника: {enemy['id']}\n"
-    f"Имя: {enemy['name']}\n"
-    f"Здоровье: {enemy['health']}\n"
-    "выбери действие: /attack /heal"
-
-    await update.message.reply_text("""
-вы атаковали протиника!
-    """)
+    await update.message.reply_text(text,)
 
 
 async def fight(update: Update, context):
