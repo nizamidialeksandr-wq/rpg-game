@@ -143,15 +143,18 @@ async def enemy_turn(update: Update, context):
             res_txt += f"{enemy["name"]} нанес {damage} урона\n"
 
         conn.execute(
-            "UPDATE hero SET health = ? WHERE id = ?", (hero["health"], hero["id"])
+            "UPDATE hero SET health = ? WHERE id = ?", (hero_health, hero["id"])
         )
         conn.commit()
 
     finally:
         conn.close()
-
+                    # ___________________________________________________________________
+                    #                                             #    передаем ход игроку
+                    # _____________________________________________________________________
     print(f"результат хода {res_txt}")
     await update.message.reply_text(res_txt)
+    await fight(update, context)
 
 async def attack(update: Update, context):
     chat = update.effective_chat
@@ -193,7 +196,7 @@ async def attack(update: Update, context):
 
 
         conn.execute(
-            "UPDATE enemies SET health = ? WHERE id = ?", (enemy["health"], enemy["id"])
+            "UPDATE enemies SET health = ? WHERE id = ?", (enemy_health, enemy["id"])
         )
         conn.commit()
     finally:
@@ -227,7 +230,6 @@ async def fight(update: Update, context):
     finally:
         conn.close()
     res_text_enemy  = (
-    f"айди противника: {enemy['id']}\n"
     f"Имя: {enemy['name']}\n"
     f"Здоровье: {enemy['health']}\n"
     "выбери действие: /attack /heal"
